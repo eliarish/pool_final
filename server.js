@@ -5,15 +5,19 @@ const app = express();
 // Render назначает порт через process.env.PORT
 const PORT = process.env.PORT || 3000;
 
-// Подключаем статические файлы (HTML, CSS, JS)
-app.use(express.static(path.join(__dirname, 'pool_final')));
+// Абсолютный путь к папке с фронтендом
+const frontendPath = path.join(__dirname, 'pool_final');
 
-// Все маршруты перенаправляем на index.html
+// Отдаём статические файлы (HTML, CSS, JS)
+app.use(express.static(frontendPath));
+
+// Любой маршрут возвращает index.html
 app.get('*', (req, res) => {
-  res.sendFile(path.join(__dirname, 'pool_final', 'index.html'));
+  res.sendFile(path.join(frontendPath, 'index.html'));
 });
 
 // Запуск сервера
 app.listen(PORT, () => {
-  console.log(`Server is running on port ${PORT}`);
+  console.log(`Server running on port ${PORT}`);
 });
+
