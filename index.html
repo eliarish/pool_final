@@ -1,0 +1,1228 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Опросник с монетами — Организатор и Участник</title>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gun/gun.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gun/sea.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gun/lib/radix.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gun/lib/radisk.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gun/lib/store.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gun/lib/webrtc.js"></script>
+  <style>
+    :root {
+      --bg: #0f1222;
+      --panel: #14182d;
+      --panel-2: #1b2040;
+      --text: #e8eaf6;
+      --muted: #a8b0d3;
+      --accent: #6c8cff; /* индиго/фиолетовый */
+      --accent-2: #29d3b1; /* бирюзовый */
+      --danger: #ff5c7a;
+      --ok: #29c76f;
+      --border: #2a315f;
+      --shadow: 0 10px 20px rgba(0,0,0,.25);
+      --radius-lg: 16px;
+      --radius: 12px;
+      --radius-sm: 10px;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0; font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, 'Helvetica Neue', Arial, 'Apple Color Emoji','Segoe UI Emoji';
+      color: var(--text); background: radial-gradient(1200px 600px at 10% -10%, #1c2147, transparent 60%), radial-gradient(1000px 500px at 120% 0%, #1a2b4f, transparent 55%), var(--bg);
+      letter-spacing: .2px;
+    }
+    .container { max-width: 1200px; margin: 0 auto; padding: 24px; }
+    header.nav {
+      position: sticky; top: 0; z-index: 20; backdrop-filter: saturate(140%) blur(10px);
+      background: linear-gradient(180deg, rgba(15,18,34,.9), rgba(15,18,34,.6));
+      border-bottom: 1px solid var(--border);
+    }
+    .brand { display:flex; align-items:center; gap:12px; }
+    .brand-logo {
+      width: 36px; height: 36px; border-radius: 9px;
+      background: conic-gradient(from 180deg, var(--accent), var(--accent-2), var(--accent));
+      box-shadow: inset 0 0 0 3px #0f1222, 0 8px 24px rgba(41, 211, 177, .35);
+    }
+    .topbar { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:14px 24px; }
+    .title { font-weight: 700; letter-spacing:.3px; }
+
+    .tabs { display:flex; gap:8px; flex-wrap:wrap; }
+    .tab {
+      border:1px solid var(--border); color:var(--text); background: linear-gradient(180deg, var(--panel), rgba(20,24,45,.6));
+      padding:10px 14px; border-radius: 999px; cursor:pointer; transition:.2s; font-weight: 600; font-size: 14px;
+      min-height: 44px;
+    }
+    .tab[aria-selected="true"], .tab:hover { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+
+    main { padding: 16px 24px 60px; }
+    .grid { display:grid; gap:16px; grid-template-columns: repeat(12, 1fr); }
+
+    .card {
+      grid-column: span 12;
+      background: linear-gradient(180deg, rgba(27,32,64,.9), rgba(27,32,64,.6));
+      border:1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow);
+      padding: 18px; position: relative; overflow: clip;
+    }
+    .card h3 { margin: 0 0 12px; font-size: 18px; }
+    .card .sub { color: var(--muted); font-size: 13px; margin-top: -6px; }
+
+    @media (min-width: 960px) {
+      .span-6 { grid-column: span 6; }
+      .span-4 { grid-column: span 4; }
+      .span-8 { grid-column: span 8; }
+    }
+
+    .row { display:flex; gap:10px; align-items:center; flex-wrap: wrap; }
+    .field { display:flex; flex-direction:column; gap:8px; margin: 6px 0; }
+    label { font-size: 13px; color: var(--muted); }
+    input[type="text"], input[type="number"], textarea, select {
+      width: 100%; padding: 12px 14px; color: var(--text);
+      background: #111533; border: 1px solid var(--border); border-radius: var(--radius);
+      outline: none; transition: .2s; min-height: 44px;
+    }
+    input::placeholder { color: #7f88b9; }
+    input:focus, textarea:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(108,140,255,.15); }
+    textarea { resize: vertical; min-height: 80px; }
+
+    .btn {
+      display:inline-flex; align-items:center; gap:8px; cursor:pointer;
+      padding: 10px 14px; border-radius: 12px; border: 1px solid var(--border);
+      background: linear-gradient(180deg, #2a3567, #23315d); color: var(--text);
+      font-weight: 600; letter-spacing:.2px; transition: .2s; min-height: 44px;
+    }
+    .btn:hover { transform: translateY(-1px); box-shadow: 0 10px 20px rgba(0,0,0,.25), inset 0 0 0 1px var(--accent); border-color: var(--accent); }
+    .btn-ghost { background: #151a38; }
+    .btn-danger { background: linear-gradient(180deg, #64253a, #421728); border-color: #7b2e43; }
+    .btn-success { background: linear-gradient(180deg, #1f6a4a, #144c35); border-color: #2b7a58; }
+    .btn-accent { background: linear-gradient(180deg, #3b4fb4, #2e3f8e); border-color: #5166de; }
+
+    .list { display:flex; flex-direction:column; gap:10px; margin-top:8px; }
+    .item { display:flex; align-items:center; gap:10px; background:#0f1330; border:1px solid var(--border); padding:10px; border-radius: 12px; }
+    .item input[type="text"], .item input[type="number"] { background:#0f1433; }
+    .item .drag { width: 28px; text-align:center; color:#6f77a9; cursor:grab; user-select:none; }
+    .item .del { margin-left:auto; }
+
+    .muted { color: var(--muted); font-size: 13px; }
+    .pill {
+      display:inline-flex; align-items:center; gap:6px; padding:6px 10px; border-radius:999px; font-size:12px;
+      background:#0e1330; border:1px solid var(--border); color:#cdd3ff;
+    }
+    .sep { height:1px; background: linear-gradient(90deg, transparent, var(--border), transparent); margin: 14px 0; }
+
+    .table { width:100%; border-collapse: collapse; }
+    .table th, .table td { padding: 10px; border-bottom:1px dashed var(--border); text-align:left; }
+    .table th { color: var(--muted); font-weight:600; font-size: 13px; }
+
+    .right { margin-left:auto; }
+    .hidden { display:none !important; }
+
+    /* Fullscreen results */
+    .screen { min-height: calc(100vh - 80px); display:flex; flex-direction:column; gap:14px; }
+    .screen .card { background: linear-gradient(180deg, rgba(16,20,52,.8), rgba(16,20,52,.5)); }
+    .screen-title { font-size: clamp(22px, 3vw, 36px); font-weight:800; }
+    .big-num { font-size: clamp(28px, 5vw, 64px); font-weight:800; }
+
+    .code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; }
+    .copy { cursor: pointer; padding: 6px 10px; border-radius: 10px; border:1px solid var(--border); background:#131840; }
+
+    .progress { height: 10px; background: #0b0f2b; border:1px solid var(--border); border-radius: 999px; overflow:hidden; }
+    .progress > div { height:100%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); width:0%; }
+
+    /* Mobile optimizations */
+    @media (max-width: 768px) {
+      .container {
+        padding: 16px;
+      }
+      .topbar {
+        padding: 10px 16px;
+        flex-direction: column;
+        align-items: flex-start;
+      }
+      .tabs {
+        width: 100%;
+        overflow-x: auto;
+        white-space: nowrap;
+        padding-bottom: 8px;
+        -ms-overflow-style: none;
+        scrollbar-width: none;
+      }
+      .tabs::-webkit-scrollbar {
+        display: none;
+      }
+      main {
+        padding: 10px 16px 40px;
+      }
+      .card {
+        padding: 12px;
+      }
+      .table thead {
+        display: none;
+      }
+      .table tr {
+        display: block;
+        margin-bottom: 1rem;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 12px;
+        background: var(--panel-2);
+      }
+      .table td {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        width: 100% !important;
+        text-align: right;
+        padding: 8px 0;
+        border-bottom: 1px dashed var(--border);
+      }
+      .table td:last-child {
+        border-bottom: none;
+      }
+      .table td::before {
+        content: attr(data-label);
+        font-weight: 600;
+        color: var(--muted);
+        margin-right: 10px;
+      }
+      .row {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .row .btn {
+        width: 100%;
+        justify-content: center;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="nav">
+    <div class="topbar container">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true"></div>
+        <div>
+          <div class="title">Опросник с монетами</div>
+          <div class="muted" style="font-size:12px">Распределяйте «монеты» между вариантами и показывайте результаты на экране</div>
+        </div>
+      </div>
+      <nav class="tabs" role="tablist">
+        <button class="tab" id="tab-organizer" role="tab" aria-selected="true">Организатор</button>
+        <button class="tab" id="tab-voter" role="tab" aria-selected="false">Участник</button>
+        <button class="tab" id="tab-screen" role="tab" aria-selected="false">Экран результатов</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- ORGANIZER PANEL -->
+    <section id="panel-organizer" class="panel" role="tabpanel">
+      <div class="grid">
+        <div class="card span-8" id="card-setup">
+          <h3>1) Настройка опроса</h3>
+          <div class="sub">Задайте название и варианты ответов</div>
+          <div class="grid">
+            <div class="field span-8">
+              <label for="poll-title">Название опроса</label>
+              <input id="poll-title" type="text" placeholder="Например: Как распределим бюджет на проекты?" />
+            </div>
+            <div class="span-8">
+              <div class="row" style="justify-content:space-between; align-items:baseline;">
+                <h4 style="margin:0">Варианты</h4>
+                <div class="row">
+                  <button class="btn btn-ghost" id="btn-add-option">+ Добавить вариант</button>
+                  <button class="btn btn-ghost" id="btn-clear-options" title="Очистить список">Очистить</button>
+                </div>
+              </div>
+              <div id="options-list" class="list" aria-live="polite"></div>
+              <div class="muted">Подсказка: порядок вариантов сохранится. Чтобы удалить — нажмите «корзину».</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card span-4" id="card-info">
+          <h3>Статус</h3>
+          <div class="sep"></div>
+          <div>Текущий опрос: <span id="info-poll-id" class="pill code">—</span></div>
+          <div>Состояние: <span id="info-status" class="pill">draft</span></div>
+          <div>Вариантов: <span id="info-options" class="pill">0</span></div>
+          <div>Участников: <span id="info-voters" class="pill">0</span></div>
+          <div class="sep"></div>
+          <div class="row">
+            <button id="btn-start" class="btn btn-accent">▶ Начать опрос</button>
+            <button id="btn-close" class="btn btn-danger">⏹ Завершить</button>
+          </div>
+          <div class="row" style="margin-top:10px">
+            <button id="btn-new" class="btn">Создать новый</button>
+            <button id="btn-export" class="btn">Экспорт в JSON</button>
+            <input id="file-import" type="file" accept="application/json" class="hidden" />
+            <button id="btn-import" class="btn btn-ghost">Импорт</button>
+          </div>
+        </div>
+
+        <div class="card span-8" id="card-voters">
+          <h3>2) Участники и «монеты»</h3>
+          <div class="sub">Задайте бюджет монет для каждого участника. Для входа используется код доступа.</div>
+          <div class="row" style="justify-content:space-between; align-items:center;">
+            <div class="row">
+              <button id="btn-add-voter" class="btn btn-ghost">+ Добавить участника</button>
+              <button id="btn-bulk-10" class="btn btn-ghost" title="Быстрые участники">+5×10 монет</button>
+            </div>
+            <div class="row">
+              <button id="btn-copy-codes" class="btn">Скопировать коды</button>
+              <button id="btn-reset-submits" class="btn btn-danger">Сбросить голоса</button>
+            </div>
+          </div>
+          <table class="table" id="voters-table">
+            <thead>
+              <tr>
+                <th style="width:40%">Имя</th>
+                <th style="width:20%">Монеты</th>
+                <th style="width:25%">Код доступа</th>
+                <th style="width:15%">Действия</th>
+              </tr>
+            </thead>
+            <tbody id="voters-tbody"></tbody>
+          </table>
+          <div class="muted">Подсказка: коды генерируются автоматически, но вы можете заменить их вручную. Участник вводит код на вкладке «Участник».</div>
+        </div>
+
+        <div class="card span-4" id="card-share">
+          <h3>Ссылки</h3>
+          <div class="sub">Работают на этом же устройстве/браузере (локальное хранилище).</div>
+          <div class="sep"></div>
+          <div class="field">
+            <label>Ссылка для участников (локальная)</label>
+            <div class="row">
+              <input id="link-voter" type="text" readonly class="code" />
+              <button class="btn copy" data-copy="#link-voter">Копировать</button>
+            </div>
+          </div>
+          <div class="field">
+            <label>Ссылка на экран результатов</label>
+            <div class="row">
+              <input id="link-screen" type="text" readonly class="code" />
+              <button class="btn copy" data-copy="#link-screen">Копировать</button>
+            </div>
+          </div>
+          <div class="sep"></div>
+          <button id="btn-open-screen" class="btn btn-success">⛶ Открыть презентационный экран</button>
+          <div class="muted">Совет: откройте результаты во втором окне и выводите на ТВ/проектор. Обновления передаются между вкладками автоматически.</div>
+        </div>
+
+        <div class="card span-12" id="card-results">
+          <div class="row" style="justify-content:space-between; align-items:center;">
+            <h3>3) Результаты в реальном времени</h3>
+            <div class="row">
+              <button id="btn-refresh" class="btn btn-ghost">↻ Обновить</button>
+              <button id="btn-fullscreen" class="btn">⛶ На весь экран</button>
+            </div>
+          </div>
+          <div class="grid">
+            <div class="span-8">
+              <canvas id="chart"></canvas>
+            </div>
+            <div class="span-4">
+              <table class="table" id="results-table">
+                <thead>
+                  <tr><th>Вариант</th><th>Монеты</th></tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+              <div class="sep"></div>
+              <div class="pill">Всего монет выдано: <span id="info-total-coins" style="margin-left:6px; font-weight:700;">0</span></div>
+              <div style="height:8px"></div>
+              <div class="pill">Всего распределено: <span id="info-used-coins" style="margin-left:6px; font-weight:700;">0</span></div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- VOTER PANEL -->
+    <section id="panel-voter" class="panel hidden" role="tabpanel">
+      <div class="grid">
+        <div class="card span-6">
+          <h3>Вход участника</h3>
+          <div class="sub">Введите код доступа, полученный от организатора</div>
+          <div class="row">
+            <input id="v-code" type="text" placeholder="Например: V-3F8K2M" style="max-width:280px" />
+            <button id="btn-join" class="btn btn-accent">Войти</button>
+          </div>
+          <div id="join-msg" class="muted" style="margin-top:8px"></div>
+          <div class="sep"></div>
+          <div class="muted">Подсказка: если открыли по ссылке, код подставится автоматически.</div>
+        </div>
+
+        <div class="card span-6" id="voter-info" style="display:none">
+          <h3 id="v-poll-title">—</h3>
+          <div class="row">
+            <span class="pill">Ваши монеты: <b id="v-budget" style="margin-left:6px">0</b></span>
+            <span class="pill">Осталось: <b id="v-remaining" style="margin-left:6px">0</b></span>
+            <span id="v-status-pill" class="pill">draft</span>
+          </div>
+          <div class="sep"></div>
+          <div class="progress"><div id="v-progress-bar"></div></div>
+        </div>
+
+        <div class="card span-12" id="voter-form" style="display:none">
+          <h3>Распределите монеты</h3>
+          <div class="sub">Раздайте монеты вариантам. Сумма не должна превышать ваш бюджет.</div>
+          <div id="alloc-list" class="list"></div>
+          <div class="row" style="margin-top:10px; justify-content:space-between;">
+            <div class="row">
+              <button id="btn-even" class="btn btn-ghost">Распределить поровну</button>
+              <button id="btn-clear" class="btn btn-ghost">Сбросить</button>
+            </div>
+            <div class="row">
+              <button id="btn-submit" class="btn btn-success">Отправить голос</button>
+            </div>
+          </div>
+          <div id="submit-msg" class="muted" style="margin-top:8px"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RESULTS SCREEN PANEL -->
+    <section id="panel-screen" class="panel hidden" role="tabpanel">
+      <div class="screen">
+        <div class="card">
+          <div class="row" style="justify-content:space-between; align-items:center;">
+            <div class="screen-title" id="screen-title">Экран результатов</div>
+            <div class="row">
+              <span class="pill">Опрос: <span class="code" id="screen-poll-id">—</span></span>
+              <button id="btn-screen-full" class="btn">⛶</button>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <canvas id="screen-chart" style="max-height:62vh"></canvas>
+        </div>
+        <div class="card">
+          <div class="row" style="gap:20px; flex-wrap:wrap;">
+            <div class="pill">Выдано монет: <span id="screen-total" class="big-num" style="margin-left:10px">0</span></div>
+            <div class="pill">Распределено: <span id="screen-used" class="big-num" style="margin-left:10px">0</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // ======= УТИЛИТЫ =======
+    const $ = sel => document.querySelector(sel);
+    const $$ = sel => Array.from(document.querySelectorAll(sel));
+    const randCode = () => 'V-' + Math.random().toString(36).substring(2, 8).toUpperCase();
+    const uid = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
+
+    // Инициализация Gun.js (локальный сервер)
+    let gun = Gun({ peers: [window.location.origin + '/gun'] });
+    let user = gun.user().recall({ sessionStorage: true });
+
+    // Глобальное состояние текущего опроса
+    let current = { poll: null, chart: null, screenChart: null };
+
+    // Обновление информации в карточке «Статус»
+    function refreshInfo(){
+      $('#info-poll-id').textContent = current.poll?.id || '—';
+      $('#info-status').textContent = current.poll?.status || 'draft';
+      $('#info-options').textContent = current.poll?.options?.length || 0;
+      $('#info-voters').textContent = current.poll?.voters?.length || 0;
+      const voterLink = location.origin + location.pathname + '?view=voter&poll=' + (current.poll?.id || '')
+      $('#link-voter').value = voterLink;
+      const screenLink = location.origin + location.pathname + '?view=screen&poll=' + (current.poll?.id || '')
+      $('#link-screen').value = screenLink;
+    }
+
+    // Создать пустой опрос (черновик)
+    function newPoll(){
+      const poll = {
+        id: uid(),
+        title: '',
+        status: 'draft', // 'open' | 'closed'
+        options: [], // {id, label}
+        voters: [], // {name, coins, code, submitted}
+        votes: {} // code -> { optionId: coins }
+      };
+      current.poll = poll;
+      savePollToGun();
+      renderOptions();
+      renderVoters();
+      refreshInfo();
+      $('#poll-title').value = '';
+    }
+
+    // Сохранить в Gun.js
+    function savePollToGun(){
+      if(!current.poll) return;
+      gun.get('poll:' + current.poll.id).put(current.poll);
+    }
+
+    // Загрузить опрос из Gun.js
+    function loadPollFromGun(id, callback){
+      gun.get('poll:' + id).once((data) => {
+        if (data) {
+          current.poll = data;
+          renderOptions();
+          renderVoters();
+          $('#poll-title').value = data.title || '';
+          refreshInfo();
+          drawAll();
+          if (callback) callback(true);
+        } else {
+          if (callback) callback(false);
+        }
+      });
+    }
+
+    // Подписаться на обновления опроса
+    function subscribeToPollUpdates(id){
+      gun.get('poll:' + id).on((data) => {
+        if (data && current.poll && data.id === current.poll.id) {
+          // Проверяем временные метки для предотвращения конфликтов
+          if (!current.poll.updatedAt || (data.updatedAt && data.updatedAt > current.poll.updatedAt)) {
+            current.poll = data;
+            drawAll();
+            refreshInfo();
+            
+            // Обновляем интерфейс участника, если он активен
+            if (vState.code && vState.pollId === data.id) {
+              updateVoterInterface();
+            }
+          }
+        }
+      });
+    }
+
+    // Найти опрос по коду участника
+    function findPollByCode(code){
+      // Ищем опрос, содержащий этого участника
+      const polls = store.get('my-polls') || [];
+      for (const pid of polls) {
+        const poll = store.get('poll:' + pid);
+        if (poll && poll.voters) {
+          const voter = poll.voters.find(v => (v.code || '').toUpperCase() === code.toUpperCase());
+          if (voter) return poll;
+        }
+      }
+      return null;
+    }
+
+    // ======= РЕНДЕР ВАРИАНТОВ =======
+    function renderOptions(){
+      const wrap = $('#options-list');
+      wrap.innerHTML = '';
+      (current.poll?.options || []).forEach((opt, idx) => {
+        const row = document.createElement('div');
+        row.className = 'item';
+        row.innerHTML = `
+          <div class="drag">⋮⋮</div>
+          <input type="text" value="${opt.label}" data-id="${opt.id}" />
+          <button class="btn del" data-id="${opt.id}">🗑</button>
+        `;
+        wrap.appendChild(row);
+      });
+      wrap.querySelectorAll('input[type="text"]').forEach(inp => {
+        inp.addEventListener('input', (e)=>{
+          const id = e.target.dataset.id;
+          const o = current.poll.options.find(x=>x.id===id);
+          if(o){ 
+            o.label = e.target.value; 
+            current.poll.updatedAt = Date.now();
+            savePollToGun(); 
+            drawAll(); 
+          }
+        })
+      });
+      wrap.querySelectorAll('.del').forEach(btn => {
+        btn.addEventListener('click', ()=>{
+          const id = btn.dataset.id;
+          current.poll.options = current.poll.options.filter(x=>x.id!==id);
+          // удалить возможные монеты в голосах по этому id
+          Object.values(current.poll.votes).forEach(alloc => { delete alloc[id]; });
+          current.poll.updatedAt = Date.now();
+          savePollToGun(); 
+          renderOptions(); 
+          drawAll(); 
+          refreshInfo();
+        });
+      })
+    }
+
+    // ======= РЕНДЕР УЧАСТНИКОВ =======
+    function renderVoters(){
+      const tbody = $('#voters-tbody');
+      tbody.innerHTML='';
+      (current.poll?.voters || []).forEach((v, i) => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td data-label="Имя"><input type="text" value="${v.name||''}" data-i="${i}" data-f="name"></td>
+          <td data-label="Монеты"><input type="number" min="0" value="${v.coins||0}" data-i="${i}" data-f="coins"></td>
+          <td data-label="Код доступа"><input type="text" value="${v.code||''}" class="code" data-i="${i}" data-f="code"></td>
+          <td data-label="Действия" class="row">
+            <button class="btn btn-ghost copy" title="Копировать код" data-i="${i}" data-copy-code>📋</button>
+            <button class="btn btn-ghost" title="Сгенерировать код" data-i="${i}" data-gen>🎲</button>
+            <button class="btn btn-danger" title="Удалить" data-i="${i}" data-del>🗑</button>
+          </td>`;
+        tbody.appendChild(tr);
+      });
+      tbody.querySelectorAll('input').forEach(inp => {
+        inp.addEventListener('input', (e)=>{
+          const i = +e.target.dataset.i, f = e.target.dataset.f;
+          if(f==='coins') current.poll.voters[i][f] = Math.max(0, parseInt(e.target.value||'0')); else current.poll.voters[i][f] = e.target.value;
+          current.poll.updatedAt = Date.now();
+          savePollToGun(); 
+          refreshInfo();
+        });
+      });
+      tbody.querySelectorAll('[data-del]').forEach(btn => btn.addEventListener('click', ()=>{
+        const i = +btn.dataset.i;
+        const code = current.poll.voters[i].code;
+        if(code){ 
+          // Удаляем голос этого участника
+          delete current.poll.votes[code];
+          const map = store.get('access:map')||{}; delete map[code]; store.set('access:map', map); 
+        }
+        current.poll.voters.splice(i,1);
+        current.poll.updatedAt = Date.now();
+        savePollToGun(); 
+        renderVoters(); 
+        refreshInfo();
+      }));
+      tbody.querySelectorAll('[data-gen]').forEach(btn => btn.addEventListener('click', ()=>{
+        const i = +btn.dataset.i;
+        current.poll.voters[i].code = randCode();
+        current.poll.updatedAt = Date.now();
+        savePollToGun(); 
+        renderVoters();
+      }));
+      tbody.querySelectorAll('[data-copy-code]').forEach(btn => btn.addEventListener('click', ()=>{
+        const i = +btn.dataset.i;
+        const code = current.poll.voters[i].code || '';
+        if(!code) return;
+        navigator.clipboard.writeText(code); alert('Код скопирован: ' + code);
+      }));
+    }
+
+    // ======= ПОДСЧЁТ =======
+    function tally(){
+      const totals = {};
+      (current.poll?.options || []).forEach(o => totals[o.id] = 0);
+      const votes = current.poll?.votes || {};
+      Object.values(votes).forEach(alloc => {
+        Object.entries(alloc).forEach(([optId, n]) => {
+          if(totals[optId]!==undefined) totals[optId] += Number(n)||0;
+        });
+      });
+      const totalBudget = (current.poll?.voters||[]).reduce((s,v)=>s + (Number(v.coins)||0),0);
+      const used = Object.values(totals).reduce((a,b)=>a+b,0);
+      return { totals, totalBudget, used };
+    }
+
+    // ======= ГРАФИКИ =======
+    function drawAll(){ drawChart('#chart'); fillResultsTable(); drawScreen(); }
+
+    function drawChart(sel){
+      const ctx = $(sel);
+      if(!ctx) return;
+      const { totals } = tally();
+      const labels = (current.poll?.options||[]).map(o=>o.label||'—');
+      const data = (current.poll?.options||[]).map(o=> totals[o.id] || 0);
+      if(sel==='#chart') {
+        if(current.chart){ current.chart.data.labels = labels; current.chart.data.datasets[0].data = data; current.chart.update(); }
+        else {
+          current.chart = new Chart(ctx, {
+            type: 'bar',
+            data: { 
+              labels, 
+              datasets: [{
+                label: 'Монеты', 
+                data,
+                backgroundColor: '#6c8cff',
+                borderColor: '#29d3b1',
+                borderWidth: 1
+              }] 
+            },
+            options: { 
+              responsive: true, 
+              maintainAspectRatio: false, 
+              scales: { y: { beginAtZero: true } },
+              animation: {
+                duration: 500,
+                easing: 'easeOutQuart'
+              }
+            }
+          });
+        }
+      } else {
+        if(current.screenChart){ 
+          current.screenChart.data.labels = labels; 
+          current.screenChart.data.datasets[0].data = data; 
+          current.screenChart.update(); 
+        }
+      }
+    }
+
+    function fillResultsTable(){
+      const tb = $('#results-table tbody');
+      tb.innerHTML = '';
+      const { totals, totalBudget, used } = tally();
+      (current.poll?.options||[]).forEach(o => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${o.label||'—'}</td><td><b>${totals[o.id]||0}</b></td>`;
+        tb.appendChild(tr);
+      });
+      $('#info-total-coins').textContent = totalBudget;
+      $('#info-used-coins').textContent = used;
+    }
+
+<!-- ===== Вкладка участника ===== -->
+<div id="voter-panel" style="display:none">
+
+  <!-- Форма входа -->
+  <div id="voter-join">
+    <h2>Присоединиться к опросу</h2>
+    <input id="v-poll-id" placeholder="ID опроса" />
+    <input id="v-code" placeholder="Ваш код" />
+    <button id="btn-join">Присоединиться</button>
+    <div id="join-msg" style="margin-top:10px; color:#555"></div>
+  </div>
+
+  <!-- Информация об опросе -->
+  <div id="voter-info" style="display:none; margin-top:20px">
+    <h3 id="v-poll-title">Опрос</h3>
+    <div>
+      <span>Статус: <b id="v-status-pill"></b></span><br/>
+      <span>Бюджет монет: <b id="v-budget">0</b></span><br/>
+      Остаток: <b id="v-remaining">0</b>
+      <div style="background:#eee; height:10px; width:100%; border-radius:5px; margin-top:5px">
+        <div id="v-progress-bar" style="background:#3b82f6; height:10px; width:0%; border-radius:5px"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Форма распределения -->
+  <form id="voter-form" style="display:none; margin-top:20px">
+    <div id="alloc-list"></div>
+    <button id="btn-submit" type="button">Отправить голос</button>
+    <div id="submit-msg" style="margin-top:10px; color:green"></div>
+  </form>
+</div>
+
+<script>
+// ====== JS для вкладки участника ======
+let vState = { code: null, pollId: null, budget: 0, allocations: {} };
+
+// ====== Присоединение по ID + коду ======
+function joinPollAsVoter() {
+  const pollId = $('#v-poll-id').value.trim();
+  const code   = ($('#v-code').value || '').trim().toUpperCase();
+
+  if (!pollId || !code) {
+    $('#join-msg').textContent = 'Введите ID опроса и код участника.';
+    return;
+  }
+
+  loadPollFromGun(pollId, (success) => {
+    if (!success) {
+      $('#join-msg').textContent = 'Опрос не найден.';
+      return;
+    }
+    setupVoterInterface(code);
+  });
+}
+
+// === Настройка интерфейса участника ===
+function setupVoterInterface(code){
+  if (!current.poll || !current.poll.voters) return;
+
+  const voter = current.poll.voters.find(v => (v.code || '').toUpperCase() === code);
+  if (!voter){
+    $('#join-msg').textContent='Код не найден. Проверьте правильность или обратитесь к организатору.';
+    return;
+  }
+
+  // Сохраняем состояние
+  vState.code = code; 
+  vState.pollId = current.poll.id; 
+  vState.budget = Number(voter.coins)||0;
+  vState.allocations = Object.assign({}, current.poll.votes[code]||{});
+
+  // Показываем интерфейс
+  $('#voter-info').style.display='block';
+  $('#voter-form').style.display='block';
+  $('#v-poll-title').textContent = current.poll.title || 'Опрос';
+  $('#v-status-pill').textContent = current.poll.status;
+  $('#v-budget').textContent = vState.budget;
+
+  renderAllocationForm();
+  updateRemaining();
+
+  // Сообщение пользователю
+  if (current.poll.status === 'closed') {
+    $('#join-msg').textContent = 'Опрос завершен. Отправка новых голосов недоступна.';
+  } else {
+    $('#join-msg').textContent = voter.submitted
+      ? 'Вы уже голосовали. Можно обновить голос до завершения опроса.'
+      : 'Готово: можно голосовать.';
+  }
+
+  attachVoterFormHandlers();
+  subscribeToPollUpdates(current.poll.id);
+}
+
+// === Навешиваем обработчики ===
+function attachVoterFormHandlers() {
+  $('#btn-submit').onclick = (e) => {
+    e.preventDefault();
+    submitVote();
+  };
+}
+
+// === Обновление интерфейса при изменении опроса ===
+function updateVoterInterface() {
+  if (!current.poll || !vState.code) return;
+  const voter = current.poll.voters.find(v=> (v.code||'').toUpperCase()===vState.code);
+  if (!voter) return;
+
+  $('#v-poll-title').textContent = current.poll.title || 'Опрос';
+  $('#v-status-pill').textContent = current.poll.status;
+  vState.budget = Number(voter.coins) || 0;
+  $('#v-budget').textContent = vState.budget;
+
+  vState.allocations = Object.assign({}, current.poll.votes[vState.code]||{});
+  renderAllocationForm();
+  updateRemaining();
+
+  if (current.poll.status === 'closed') {
+    $('#submit-msg').textContent = 'Опрос завершен. Редактирование голоса недоступно.';
+    $('#btn-submit').disabled = true;
+  } else {
+    $('#btn-submit').disabled = false;
+  }
+}
+
+// === Рендер формы распределения ===
+function renderAllocationForm(){
+  const wrap = $('#alloc-list');
+  wrap.innerHTML = '';
+  (current.poll?.options||[]).forEach(o => {
+    const value = Number(vState.allocations[o.id]||0);
+    const row = document.createElement('div'); row.className='item';
+    row.innerHTML = `
+      <div style="flex:1 1 auto; min-width:200px">
+        <div style="font-weight:600">${o.label||'—'}</div>
+        <div class="muted">Раздайте монеты этому варианту</div>
+      </div>
+      <input type="number" min="0" step="1" value="${value}" style="width:120px" data-id="${o.id}" />
+    `;
+    wrap.appendChild(row);
+  });
+  wrap.querySelectorAll('input[type="number"]').forEach(inp => {
+    inp.addEventListener('input', ()=>{
+      const id = inp.dataset.id;
+      const n = Math.max(0, parseInt(inp.value||'0'));
+      vState.allocations[id] = n;
+      constrainAllocations();
+      updateRemaining();
+    });
+  });
+}
+
+// === Подсчёт суммы монет ===
+function sumAlloc(){ return Object.values(vState.allocations).reduce((a,b)=>a+(Number(b)||0),0); }
+
+function constrainAllocations(){
+  const total = sumAlloc();
+  if(total <= vState.budget) return;
+  const over = total - vState.budget;
+  const active = document.activeElement?.dataset?.id;
+  if(active){
+    vState.allocations[active] = Math.max(0, (Number(vState.allocations[active])||0) - over);
+    const input = document.querySelector(`input[data-id="${active}"]`);
+    if(input) input.value = vState.allocations[active];
+  }
+}
+
+// === Обновляем остаток ===
+function updateRemaining(){
+  const used = sumAlloc();
+  const remaining = Math.max(0, vState.budget - used);
+  $('#v-remaining').textContent = remaining;
+  const pct = vState.budget ? Math.min(100, Math.round(100*used / vState.budget)) : 0;
+  $('#v-progress-bar').style.width = pct + '%';
+}
+
+// === Отправляем голос ===
+function submitVote(){
+  if(!current.poll || !vState.code) return;
+  if(current.poll.status==='closed'){ 
+    $('#submit-msg').textContent = 'Опрос завершен.'; 
+    return; 
+  }
+
+  const clean = {};
+  Object.entries(vState.allocations).forEach(([k,v])=>{
+    const n=Number(v)||0; 
+    if(n>0) clean[k]=n; 
+  });
+
+  current.poll.votes[vState.code] = clean;
+  const voter = current.poll.voters.find(v=> (v.code||'').toUpperCase()===vState.code);
+  if(voter) voter.submitted = true;
+
+  current.poll.updatedAt = Date.now();
+  savePollToGun();
+
+  $('#submit-msg').textContent = 'Голос сохранен. Вы можете отредактировать его до завершения опроса.';
+}
+
+// === Утилита для querySelector ===
+function $(sel){ return document.querySelector(sel); }
+
+// === Навешиваем обработчик на кнопку входа ===
+document.addEventListener('DOMContentLoaded', () => {
+  $('#btn-join').onclick = joinPollAsVoter;
+});
+</script>
+
+
+    // ======= ЭКРАН РЕЗУЛЬТАТОВ =======
+    function drawScreen(){
+      const pid = current.poll?.id;
+      $('#screen-poll-id').textContent = pid || '—';
+      $('#screen-title').textContent = current.poll?.title || 'Экран результатов';
+      const ctx = $('#screen-chart');
+      if(!ctx) return;
+      const { totals, totalBudget, used } = tally();
+      const labels = (current.poll?.options||[]).map(o=>o.label||'—');
+      const data = (current.poll?.options||[]).map(o=> totals[o.id] || 0);
+      if(current.screenChart){
+        current.screenChart.data.labels = labels;
+        current.screenChart.data.datasets[0].data = data;
+        current.screenChart.update();
+      } else {
+        current.screenChart = new Chart(ctx, {
+          type: 'bar',
+          data: { 
+            labels, 
+            datasets: [{
+              label: 'Монеты', 
+              data,
+              backgroundColor: '#6c8cff',
+              borderColor: '#29d3b1',
+              borderWidth: 2
+            }] 
+          },
+          options: { 
+            responsive: true, 
+            maintainAspectRatio: false, 
+            scales: { y: { beginAtZero: true } },
+            plugins: {
+              legend: {
+                labels: {
+                  font: {
+                    size: 16
+                  }
+                }
+              }
+            },
+            animation: {
+              duration: 1000,
+              easing: 'easeOutQuart'
+            }
+          }
+        });
+      }
+      $('#screen-total').textContent = totalBudget;
+      $('#screen-used').textContent = used;
+    }
+
+    // ======= ПЕРЕКЛЮЧЕНИЕ ВКЛАДОК / ИНИЦ =======
+    function showPanel(name){
+      const ids = ['organizer','voter','screen'];
+      ids.forEach(id=>{
+        $('#panel-'+id).classList.toggle('hidden', id!==name);
+        $('#tab-'+id).setAttribute('aria-selected', String(id===name));
+      });
+    }
+
+    // ======= СОБЫТИЯ =======
+    // Табы
+    $('#tab-organizer').addEventListener('click', ()=>showPanel('organizer'));
+    $('#tab-voter').addEventListener('click', ()=>showPanel('voter'));
+    $('#tab-screen').addEventListener('click', ()=>showPanel('screen'));
+
+    // Варианты
+    $('#btn-add-option').addEventListener('click', ()=>{
+      current.poll.options.push({ id: uid(), label: 'Новый вариант' });
+      current.poll.updatedAt = Date.now();
+      savePollToGun(); 
+      renderOptions(); 
+      drawAll(); 
+      refreshInfo();
+    });
+    $('#btn-clear-options').addEventListener('click', ()=>{
+      if(!confirm('Удалить все варианты?')) return;
+      current.poll.options = [];
+      // чистим распределения
+      Object.values(current.poll.votes).forEach(alloc => { Object.keys(alloc).forEach(k=> delete alloc[k]); });
+      current.poll.updatedAt = Date.now();
+      savePollToGun(); 
+      renderOptions(); 
+      drawAll(); 
+      refreshInfo();
+    });
+
+    // Название
+    $('#poll-title').addEventListener('input', (e)=>{ 
+      current.poll.title = e.target.value; 
+      current.poll.updatedAt = Date.now();
+      savePollToGun(); 
+      drawAll(); 
+    });
+
+    // Участники
+    $('#btn-add-voter').addEventListener('click', ()=>{
+      current.poll.voters.push({ name: 'Участник', coins: 10, code: randCode(), submitted:false });
+      current.poll.updatedAt = Date.now();
+      savePollToGun(); 
+      renderVoters(); 
+      refreshInfo();
+    });
+    $('#btn-bulk-10').addEventListener('click', ()=>{
+      for(let i=1;i<=5;i++){
+        current.poll.voters.push({ name: 'Участник '+(current.poll.voters.length+1), coins: 10, code: randCode(), submitted:false });
+      }
+      current.poll.updatedAt = Date.now();
+      savePollToGun(); 
+      renderVoters(); 
+      refreshInfo();
+    });
+    $('#btn-copy-codes').addEventListener('click', ()=>{
+      const rows = (current.poll.voters||[]).map(v=> `${(v.name||'')}\t${v.coins} монет\t${v.code}`);
+      if(rows.length){ navigator.clipboard.writeText(rows.join('\n')); alert('Список кодов скопирован в буфер обмена'); }
+    });
+    $('#btn-reset-submits').addEventListener('click', ()=>{
+      if(!confirm('Сбросить все голоса?')) return;
+      current.poll.votes = {};
+      (current.poll.voters||[]).forEach(v=> v.submitted=false);
+      current.poll.updatedAt = Date.now();
+      savePollToGun(); 
+      drawAll();
+    });
+
+    // Управление опросом
+    $('#btn-start').addEventListener('click', ()=>{
+      if((current.poll.options||[]).length===0) { alert('Добавьте хотя бы один вариант.'); return; }
+      current.poll.status = 'open';
+      current.poll.updatedAt = Date.now();
+      savePollToGun(); 
+      refreshInfo(); 
+      alert('Опрос запущен. Участники могут голосовать.');
+    });
+    $('#btn-close').addEventListener('click', ()=>{ 
+      current.poll.status = 'closed'; 
+      current.poll.updatedAt = Date.now();
+      savePollToGun(); 
+      refreshInfo(); 
+      alert('Опрос завершен.'); 
+    });
+    $('#btn-new').addEventListener('click', ()=>{ if(confirm('Создать новый опрос? Текущий сохранится в хранилище.')) newPoll(); });
+
+    // Экспорт/импорт
+    $('#btn-export').addEventListener('click', ()=>{
+      const blob = new Blob([JSON.stringify(current.poll, null, 2)], {type:'application/json'});
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `poll-${current.poll.id}.json`; a.click();
+    });
+    $('#btn-import').addEventListener('click', ()=> $('#file-import').click());
+    $('#file-import').addEventListener('change', (e)=>{
+      const file = e.target.files[0]; if(!file) return;
+      const reader = new FileReader(); reader.onload = ()=>{
+        try { 
+          const obj = JSON.parse(reader.result); 
+          if(!obj.id) obj.id = uid(); 
+          current.poll = obj; 
+          current.poll.updatedAt = Date.now();
+          savePollToGun(); 
+          renderOptions(); 
+          renderVoters(); 
+          refreshInfo(); 
+          drawAll(); 
+        }
+        catch(err){ alert('Ошибка импорта: ' + err.message); }
+      }; reader.readAsText(file);
+    });
+
+    // Копирование ссылок
+    $$('.copy').forEach(btn => {
+      btn.addEventListener('click', ()=>{
+        const sel = btn.dataset.copy; const inp = document.querySelector(sel);
+        if(!inp) return; inp.select(); inp.setSelectionRange(0, 99999);
+        navigator.clipboard.writeText(inp.value); btn.textContent='✓'; setTimeout(()=>btn.textContent='Копировать', 1000);
+      })
+    });
+
+    // Презентационный экран / фуллскрин
+    $('#btn-open-screen').addEventListener('click', ()=>{
+      window.open(location.origin + location.pathname + '?view=screen&poll=' + current.poll.id, '_blank');
+    });
+    $('#btn-fullscreen').addEventListener('click', ()=>{
+      $('#card-results').requestFullscreen?.();
+    });
+    $('#btn-refresh').addEventListener('click', drawAll);
+
+    // Вкладка участника
+    $('#btn-join').addEventListener('click', ()=> joinByCode($('#v-code').value));
+    $('#btn-even').addEventListener('click', ()=>{
+      const opts = current.poll?.options||[]; if(opts.length===0) return;
+      const even = Math.floor(vState.budget / opts.length);
+      const remainder = vState.budget - even*opts.length;
+      vState.allocations = {};
+      opts.forEach((o,i)=> vState.allocations[o.id] = even + (i<remainder?1:0));
+      renderAllocationForm(); updateRemaining();
+    });
+    $('#btn-clear').addEventListener('click', ()=>{ vState.allocations = {}; renderAllocationForm(); updateRemaining(); });
+    $('#btn-submit').addEventListener('click', submitVote);
+
+    // Экран результатов
+    $('#btn-screen-full').addEventListener('click', ()=> document.documentElement.requestFullscreen?.());
+
+    // ======= АВТОНАСТРОЙКА ПО ПАРАМЕТРАМ URL =======
+    function initFromQuery(){
+      const q = new URLSearchParams(location.search);
+      const view = q.get('view');
+      const pollId = q.get('poll');
+      const code = q.get('code');
+      
+      if (pollId) {
+  loadPollFromGun(pollId, (success) => {
+    if (success) {
+      subscribeToPollUpdates(pollId);
+    } else {
+      console.warn(`Не удалось загрузить опрос с id: ${pollId}`);
+    }
+  });
+} else {
+  console.warn('pollId отсутствует, загрузка опроса невозможна');
+}
+
+
+// DOMContentLoaded должен быть **вне** блока if
+document.addEventListener('DOMContentLoaded', () => {
+  initFromQuery();
+});
+
+      // Определяем вид панели
+      if (view === 'voter') {
+        showPanel('voter');
+
+        // Вызов функции только после полной загрузки опроса
+        if (code) {
+          setupVoterInterface(code); // вместо joinByCode, чтобы не вызывать loadPoll заново
+        }
+      } else if (view === 'screen') {
+        showPanel('screen');
+        drawScreen();
+      } else {
+        showPanel('organizer');
+      }
+    } else {
+  showPanel('voter'); // открыть вкладку участника
+  $('#join-msg').textContent = 'Опрос не найден или недоступен.';
+}
+
+
+    // ======= СТАРТ =======
+    document.addEventListener('DOMContentLoaded', () => {
+  // Инициализация из URL-параметров
+  initFromQuery();
+
+  // Вкладки
+  $('#tab-organizer').addEventListener('click', ()=>showPanel('organizer'));
+  $('#tab-voter').addEventListener('click', ()=>showPanel('voter'));
+  $('#tab-screen').addEventListener('click', ()=>showPanel('screen'));
+
+  // Основные кнопки
+  $('#btn-new').addEventListener('click', ()=>{ 
+    if(confirm('Создать новый опрос? Текущий сохранится в хранилище.')) newPoll(); 
+  });
+  $('#btn-join').addEventListener('click', ()=> joinByCode($('#v-code').value));
+  $('#btn-submit').addEventListener('click', submitVote);
+  $('#btn-start').addEventListener('click', ()=>{ 
+    if((current.poll.options||[]).length===0){ alert('Добавьте хотя бы один вариант.'); return; } 
+    current.poll.status='open'; current.poll.updatedAt=Date.now(); savePollToGun(); refreshInfo(); 
+    alert('Опрос запущен. Участники могут голосовать.'); 
+  });
+  $('#btn-close').addEventListener('click', ()=>{ 
+    current.poll.status='closed'; current.poll.updatedAt=Date.now(); savePollToGun(); refreshInfo(); 
+    alert('Опрос завершен.'); 
+  });
+  $('#btn-refresh').addEventListener('click', drawAll);
+  $('#btn-fullscreen').addEventListener('click', ()=>$('#card-results').requestFullscreen?.());
+  $('#btn-even').addEventListener('click', ()=>{ 
+    const opts = current.poll?.options||[]; if(opts.length===0) return; 
+    const even = Math.floor(vState.budget/opts.length); 
+    const remainder = vState.budget - even*opts.length; 
+    vState.allocations={}; 
+    opts.forEach((o,i)=>vState.allocations[o.id]=even+(i<remainder?1:0)); 
+    renderAllocationForm(); 
+    updateRemaining(); 
+  });
+  $('#btn-clear').addEventListener('click', ()=>{ 
+    vState.allocations={}; renderAllocationForm(); updateRemaining(); 
+  });
+  $('#btn-open-screen').addEventListener('click', ()=>{ 
+    window.open(location.origin+location.pathname+'?view=screen&poll='+current.poll.id,'_blank'); 
+  });
+
+  // Экспорт/импорт
+  $('#btn-export').addEventListener('click', ()=>{ 
+    const blob = new Blob([JSON.stringify(current.poll,null,2)], {type:'application/json'}); 
+    const a = document.createElement('a'); 
+    a.href = URL.createObjectURL(blob); 
+    a.download = `poll-${current.poll.id}.json`; 
+    a.click(); 
+  });
+  $('#btn-import').addEventListener('click', ()=>$('#file-import').click());
+  $('#file-import').addEventListener('change', (e)=>{
+    const file = e.target.files[0]; if(!file) return; 
+    const reader = new FileReader(); 
+    reader.onload = ()=>{ 
+      try{
+        const obj = JSON.parse(reader.result); 
+        if(!obj.id) obj.id=uid(); 
+        current.poll=obj; 
+        current.poll.updatedAt=Date.now(); 
+        savePollToGun(); 
+        renderOptions(); 
+        renderVoters(); 
+        refreshInfo(); 
+        drawAll(); 
+      } catch(err){ alert('Ошибка импорта: '+err.message); } 
+    }; 
+    reader.readAsText(file); 
+  });
+
+  // Копирование ссылок
+  $$('.copy').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      const sel = btn.dataset.copy; 
+      const inp = document.querySelector(sel); 
+      if(!inp) return; 
+      inp.select(); inp.setSelectionRange(0,99999); 
+      navigator.clipboard.writeText(inp.value); 
+      btn.textContent='✓'; 
+      setTimeout(()=>btn.textContent='Копировать',1000); 
+    });
+  });
+});
+  </script>
+</body>
+</html>
