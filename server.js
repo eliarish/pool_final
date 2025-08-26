@@ -1,28 +1,19 @@
 const express = require('express');
-const http = require('http');
-const Gun = require('gun');
-
-const PORT = process.env.PORT || 8765;
+const path = require('path');
 const app = express();
 
-// Статика (твой index.html и все файлы)
-app.use(express.static('public'));
+// Render назначает порт через process.env.PORT
+const PORT = process.env.PORT || 3000;
 
-// Создаем HTTP сервер
-const server = http.createServer(app);
+// Подключаем статические файлы (HTML, CSS, JS)
+app.use(express.static(path.join(__dirname, 'pool_final')));
 
-// Инициализация Gun
-const gun = Gun({
-  web: server,
-  file: 'data',     // хранение данных на диске Render
-  radisk: true,     // локальное хранение
-  ws: true          // WebSocket
+// Все маршруты перенаправляем на index.html
+app.get('*', (req, res) => {
+  res.sendFile(path.join(__dirname, 'pool_final', 'index.html'));
 });
 
-// Опционально: простой маршрут для проверки сервера
-app.get('/status', (req, res) => res.send('Gun server is running'));
-
-// Запуск
-server.listen(PORT, () => {
-  console.log(`Gun server running on http://localhost:${PORT}`);
+// Запуск сервера
+app.listen(PORT, () => {
+  console.log(`Server is running on port ${PORT}`);
 });
